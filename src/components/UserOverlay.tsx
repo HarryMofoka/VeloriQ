@@ -1,10 +1,34 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useUIState, uiActions } from '../lib/uiStore';
-import { X, User, ArrowRight } from 'lucide-react';
+import { usePricing } from '../lib/usePricing';
+import { X, User, LogOut } from 'lucide-react';
 
 export function UserOverlay() {
-  const { isUserOpen } = useUIState();
+  const { isUserOpen, user, orders } = useUIState();
+  const { formatPrice } = usePricing();
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!isUserOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') uiActions.closeUser(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isUserOpen]);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setError('Please enter a valid email address.');
+      return;
+    }
+    setError('');
+    uiActions.signIn(name, email);
+    setName('');
+    setEmail('');
+  };
 
   return (
     <AnimatePresence>
@@ -19,46 +43,85 @@ export function UserOverlay() {
           />
 
           <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-label="VeloriQ Account and Orders"
             initial={{ opacity: 0, y: -20, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, scale: 0.95 }}
             transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-            className="fixed top-[100px] right-[40px] md:right-[80px] w-full max-w-[340px] z-[1001] premium-panel p-8 rounded-3xl shadow-[0_30px_60px_rgba(0,0,0,0.8)] border border-white/5"
+            className="fixed top-[90px] right-[20px] md:right-[80px] w-[calc(100vw-40px)] max-w-[360px] z-[1001] premium-panel p-7 rounded-3xl shadow-[0_30px_60px_rgba(0,0,0,0.8)] border border-white/10"
           >
-            <div className="flex items-center justify-between mb-8">
-              <div className="flex items-center gap-3 text-white/60">
-                <User size={20} />
+            <div className="flex items-center justify-between mb-6">
+              <div className="flex items-center gap-3 text-white/70">
+                <User size={20} aria-hidden="true" />
                 <span className="font-['Space_Grotesk'] tracking-widest uppercase text-sm font-bold">Account</span>
               </div>
-              <button onClick={uiActions.closeUser} className="text-white/40 hover:text-white transition-colors">
+              <button type="button" aria-label="Close account dialog" onClick={uiActions.closeUser} className="text-white/50 hover:text-white p-1">
                 <X size={20} />
               </button>
             </div>
 
-            <div className="flex flex-col gap-4">
-              <div className="text-center py-6 border-b border-white/10">
-                <h3 className="text-xl font-['Space_Grotesk'] mb-2 tracking-wide font-medium">Welcome Back</h3>
-                <p className="text-sm text-white/40 font-['Inter']">Sign in to access your orders, saved items, and VeloriQ Care.</p>
-              </div>
-
-              <div className="flex flex-col gap-3 mt-4">
-                <button 
-                  onClick={() => { alert('Sign In Flow Modeled'); uiActions.closeUser(); }}
-                  className="w-full bg-white text-black font-['Space_Grotesk'] tracking-widest uppercase font-bold text-xs py-4 rounded-xl hover:bg-gray-200 transition-colors"
+            {user ? (
+              <div className="space-y-4">
+                <div className="p-4 bg-white/5 rounded-xl border border-white/10">
+                  <p className="font-semibold text-sm">{user.name}</p>
+                  <p className="text-xs text-white/50">{user.email}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={uiActions.signOut}
+                  className="w-full py-2.5 border border-white/20 rounded-xl text-xs uppercase tracking-widest inline-flex items-center justify-center gap-2 hover:bg-white/10"
                 >
-                  Sign In
-                </button>
-                <button 
-                  onClick={() => { alert('Create Account Flow Modeled'); uiActions.closeUser(); }}
-                  className="w-full bg-transparent text-white border border-white/20 font-['Space_Grotesk'] tracking-widest uppercase font-bold text-xs py-4 rounded-xl hover:bg-white/10 transition-colors"
-                >
-                  Create Account
+                  <LogOut size={14} /> Sign Out
                 </button>
               </div>
+            ) : (
+              <form onSubmit={handleSubmit} className="space-y-3" noValidate>
+                <p className="text-xs text-white/60">Sign in or create a local VeloriQ Care profile to track orders.</p>
+                <input
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Full name"
+                  aria-label="Full name"
+                  className="w-full px-3.5 py-2.5 bg-white/10 border border-white/20 rounded-xl text-xs text-white placeholder-white/40"
+                />
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="Email address"
+                  aria-label="Email address"
+                  className="w-full px-3.5 py-2.5 bg-white/10 border border-white/20 rounded-xl text-xs text-white placeholder-white/40"
+                />
+                {error && <p role="alert" className="text-rose-400 text-xs">{error}</p>}
+                <button
+                  type="submit"
+                  className="w-full bg-white text-black font-['Space_Grotesk'] tracking-widest uppercase font-bold text-xs py-3 rounded-xl hover:bg-gray-200 transition-colors"
+                >
+                  Continue
+                </button>
+              </form>
+            )}
 
-              <a href="#" className="mt-4 flex items-center justify-center gap-2 text-xs font-['Space_Grotesk'] text-white/50 tracking-widest hover:text-white transition-colors">
-                ORDER STATUS <ArrowRight size={14} />
-              </a>
+            <div className="mt-6 pt-5 border-t border-white/10">
+              <h4 className="text-xs font-['Space_Grotesk'] uppercase tracking-widest text-white/50 mb-3">
+                Order Status ({orders.length})
+              </h4>
+              {orders.length === 0 ? (
+                <p className="text-xs text-white/40">No orders placed yet.</p>
+              ) : (
+                <ul className="space-y-2 max-h-36 overflow-y-auto">
+                  {orders.map((ord) => (
+                    <li key={ord.id} className="p-2.5 bg-white/5 rounded-lg text-xs flex justify-between items-center">
+                      <span><strong>{ord.id}</strong> · {ord.status}</span>
+                      <span>{formatPrice(ord.totalUSD)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           </motion.div>
         </>

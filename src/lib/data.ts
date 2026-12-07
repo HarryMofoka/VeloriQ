@@ -1,9 +1,12 @@
 export interface Product {
   id: number;
+  sku: string;
   name: string;
   subtitle: string;
   description: string;
   basePrice: number;
+  inStock: boolean;
+  specs: string;
   caseColor: string;
   strapColor: string;
   accentColor: string;
@@ -19,10 +22,13 @@ export interface Product {
 export const products: Product[] = [
   {
     id: 1,
+    sku: 'VLQ-SL-01',
     name: 'VeloriQ',
     subtitle: 'Super Luxury',
     description: 'Meticulously crafted from aerospace-grade titanium and domed sapphire crystal. The absolute pinnacle of modern horology and uncompromising design.',
     basePrice: 599,
+    inStock: true,
+    specs: '44mm Grade 5 Titanium · Sapphire · 10 ATM · 7-Day Battery',
     caseColor: '#1a1a1a',
     strapColor: '#0e0e0e',
     accentColor: '#ff6b6b',
@@ -36,10 +42,13 @@ export const products: Product[] = [
   },
   {
     id: 2,
+    sku: 'VLQ-SA-02',
     name: 'VeloriQ',
     subtitle: 'Sport Active',
     description: 'Ultra-lightweight aluminum chassis engineered perfectly with a breathable fluoroelastomer band. Ready to conquer your toughest elements.',
     basePrice: 399,
+    inStock: true,
+    specs: '42mm Anodized Aluminum · Dual-Band GPS · 5 ATM',
     caseColor: '#2a2a2a',
     strapColor: '#d4844a',
     accentColor: '#e67e22',
@@ -53,10 +62,13 @@ export const products: Product[] = [
   },
   {
     id: 3,
+    sku: 'VLQ-CE-03',
     name: 'VeloriQ',
     subtitle: 'Classic Elegance',
     description: 'Timeless artisan craftsmanship meets cutting-edge technology. Hand-polished stainless steel housing an elegant, minimalist digital face.',
     basePrice: 449,
+    inStock: true,
+    specs: '41mm 316L Stainless Steel · AMOLED · ECG Sensor',
     caseColor: '#c8c8c8',
     strapColor: '#a0a0a0',
     accentColor: '#5dade2',
@@ -70,10 +82,13 @@ export const products: Product[] = [
   },
   {
     id: 4,
+    sku: 'VLQ-TS-04',
     name: 'VeloriQ',
     subtitle: 'Tactical Stealth',
     description: 'Built for the shadows. Military-spec durability finished in a matte DLC coating. Equipped with advanced radar navigation and mission timer tracking.',
     basePrice: 499,
+    inStock: true,
+    specs: '45mm DLC Steel · MIL-STD-810H · 14-Day Battery',
     caseColor: '#2c3e50',
     strapColor: '#1a5c32',
     accentColor: '#2ecc71',
@@ -87,10 +102,13 @@ export const products: Product[] = [
   },
   {
     id: 5,
+    sku: 'VLQ-MN-05',
     name: 'VeloriQ',
     subtitle: 'Midnight Noir',
     description: 'Forged entirely from pure black ceramic. A powerful, understated statement of minimalist perfection that breathes quietly on your wrist.',
     basePrice: 699,
+    inStock: true,
+    specs: '44mm Zirconia Ceramic · Sapphire · Wireless Qi Charge',
     caseColor: '#0d0d0d',
     strapColor: '#151515',
     accentColor: '#a855f7',
