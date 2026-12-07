@@ -19,6 +19,15 @@ gsap.ticker.fps(120);
 export default function App() {
   const containerRef = useRef<HTMLDivElement>(null);
   const [activeSection, setActiveSection] = useState(0);
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth <= 768 : false
+  );
+
+  useEffect(() => {
+    const onResize = () => setIsMobile(window.innerWidth <= 768);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -28,7 +37,7 @@ export default function App() {
         trigger: containerRef.current,
         start: 'top top',
         end: 'bottom bottom',
-        scrub: 2.5, // Increased scrub duration for smoother interpolation
+        scrub: 2.5,
         onUpdate: (self) => {
           const progress = self.progress;
           const section = Math.max(0, Math.min(
@@ -40,8 +49,6 @@ export default function App() {
         },
       },
     });
-
-    const isMobile = window.innerWidth <= 768;
 
     // Build states — watch alternates left/right based on product.watchSide
     const states = products.map((p) => ({
@@ -102,7 +109,7 @@ export default function App() {
       tl.kill();
       ScrollTrigger.getAll().forEach((t) => t.kill());
     };
-  }, []);
+  }, [isMobile]);
 
   // Sync Lenis with GSAP Ticker at 120 FPS
   const lenisRef = useRef<any>(null);

@@ -494,8 +494,6 @@ interface WatchModelProps {
 
 export function WatchModel(props: WatchModelProps) {
   const group = useRef<THREE.Group>(null);
-  const caseMatRef = useRef<THREE.MeshPhysicalMaterial>(null);
-  const strapMatRef = useRef<THREE.MeshPhysicalMaterial>(null);
 
   const metalTex = useMemo(() => createMetalTexture(), []);
   const strapTex = useMemo(() => createStrapTexture(), []);
@@ -532,77 +530,96 @@ export function WatchModel(props: WatchModelProps) {
     return () => window.removeEventListener('mousemove', handler);
   }, []);
 
+  const lastDrawRef = useRef(0);
+
+  // Shared materials so all case & strap sub-meshes transition smoothly together
+  const caseMaterial = useMemo(
+    () =>
+      new THREE.MeshPhysicalMaterial({
+        color: watchState.colors.case.clone(),
+        metalness: 1,
+        roughness: 0.28,
+        roughnessMap: metalTex,
+        bumpMap: metalTex,
+        bumpScale: 0.001,
+        clearcoat: 0.65,
+        clearcoatRoughness: 0.14,
+      }),
+    [metalTex]
+  );
+
+  const strapMaterial = useMemo(
+    () =>
+      new THREE.MeshPhysicalMaterial({
+        color: watchState.colors.strap.clone(),
+        metalness: 0.08,
+        roughness: 0.92,
+        roughnessMap: strapTex,
+        bumpMap: strapTex,
+        bumpScale: 0.004,
+        clearcoat: 0.08,
+      }),
+    [strapTex]
+  );
+
+  // Dispose procedural textures and shared materials on unmount
+  useEffect(() => {
+    return () => {
+      metalTex.dispose();
+      strapTex.dispose();
+      screenTexture.dispose();
+      caseMaterial.dispose();
+      strapMaterial.dispose();
+    };
+  }, [metalTex, strapTex, screenTexture, caseMaterial, strapMaterial]);
+
   useFrame((state) => {
     const t = state.clock.elapsedTime;
     if (!group.current) return;
 
-    // Smooth rotation with mouse tilt + floating
     const tx = watchState.rotation.x + mouse.current.y * 0.15;
     const ty = watchState.rotation.y + Math.sin(t * 0.4) * 0.03 + mouse.current.x * 0.15;
     group.current.rotation.x += (tx - group.current.rotation.x) * 0.08;
     group.current.rotation.y += (ty - group.current.rotation.y) * 0.08;
     group.current.rotation.z = watchState.rotation.z;
 
-    // Position + floating
     group.current.position.copy(watchState.position);
     group.current.position.y += Math.sin(t * 0.5) * 0.04;
     group.current.scale.copy(watchState.scale);
 
-    // Material colors
-    if (caseMatRef.current) caseMatRef.current.color.copy(watchState.colors.case);
-    if (strapMatRef.current) strapMatRef.current.color.copy(watchState.colors.strap);
+    // Synchronize colors across ALL case and strap sub-meshes
+    caseMaterial.color.copy(watchState.colors.case);
+    strapMaterial.color.copy(watchState.colors.strap);
 
-    // Determine current product
-    const idx = Math.max(0, Math.min(products.length - 1, Math.round(watchState.progress * (products.length - 1))));
-    const p = products[idx];
-
-    // Draw face with the correct style
-    const ctx = screenCanvas.getContext('2d');
-    if (ctx) {
-      drawWatchFace(ctx, watchState.colors.accent, t, p.screenTime, p.screenDate, p.faceStyle);
-      screenTexture.needsUpdate = true;
+    // Throttle canvas watch-face redraws to ~15 FPS
+    if (t - lastDrawRef.current >= 0.066) {
+      lastDrawRef.current = t;
+      const idx = Math.max(0, Math.min(products.length - 1, Math.round(watchState.progress * (products.length - 1))));
+      const p = products[idx];
+      const ctx = screenCanvas.getContext('2d');
+      if (ctx) {
+        drawWatchFace(ctx, watchState.colors.accent, t, p.screenTime, p.screenDate, p.faceStyle);
+        screenTexture.needsUpdate = true;
+      }
     }
   });
 
   return (
     <group ref={group} {...props} dispose={null}>
       <group rotation={[Math.PI / 2, 0, 0]}>
-
-        {/* ── Case Body ──────────────── */}
-        <mesh castShadow receiveShadow>
+        <mesh castShadow receiveShadow material={caseMaterial}>
           <cylinderGeometry args={[1.5, 1.5, 0.38, 64]} />
-          <meshPhysicalMaterial
-            ref={caseMatRef}
-            metalness={1}
-            roughness={0.28}
-            roughnessMap={metalTex}
-            bumpMap={metalTex}
-            bumpScale={0.001}
-            clearcoat={0.6}
-            clearcoatRoughness={0.15}
-          />
         </mesh>
 
-        {/* ── Outer Bezel ────────────── */}
-        <mesh position={[0, 0.22, 0]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+        <mesh position={[0, 0.22, 0]} rotation={[Math.PI / 2, 0, 0]} castShadow material={caseMaterial}>
           <torusGeometry args={[1.46, 0.08, 16, 64]} />
-          <meshPhysicalMaterial
-            metalness={1}
-            roughness={0.25}
-            roughnessMap={metalTex}
-            clearcoat={0.7}
-            clearcoatRoughness={0.1}
-            color={watchState.colors.case}
-          />
         </mesh>
 
-        {/* ── Inner Bezel ────────────── */}
         <mesh position={[0, 0.21, 0]} rotation={[Math.PI / 2, 0, 0]}>
           <torusGeometry args={[1.39, 0.04, 16, 64]} />
           <meshPhysicalMaterial metalness={0.9} roughness={0.5} color="#0a0a0a" />
         </mesh>
 
-        {/* ── Screen ─────────────────── */}
         <mesh position={[0, 0.21, 0]} rotation={[-Math.PI / 2, 0, 0]}>
           <circleGeometry args={[1.36, 64]} />
           <meshStandardMaterial
@@ -616,48 +633,28 @@ export function WatchModel(props: WatchModelProps) {
           />
         </mesh>
 
-        {/* ── Crown + Pushers ────────── */}
-        <mesh position={[1.5, 0, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
+        <mesh position={[1.5, 0, 0]} rotation={[0, 0, Math.PI / 2]} castShadow material={caseMaterial}>
           <cylinderGeometry args={[0.18, 0.18, 0.28, 16]} />
-          <meshPhysicalMaterial metalness={1} roughness={0.3} roughnessMap={metalTex} clearcoat={0.5} color={watchState.colors.case} />
         </mesh>
-        <mesh position={[1.35, 0, 0.65]} rotation={[0, Math.PI / 6, Math.PI / 2]} castShadow>
+        <mesh position={[1.35, 0, 0.65]} rotation={[0, Math.PI / 6, Math.PI / 2]} castShadow material={caseMaterial}>
           <cylinderGeometry args={[0.1, 0.1, 0.18, 32]} />
-          <meshPhysicalMaterial metalness={1} roughness={0.3} roughnessMap={metalTex} clearcoat={0.5} color={watchState.colors.case} />
         </mesh>
-        <mesh position={[1.35, 0, -0.65]} rotation={[0, -Math.PI / 6, Math.PI / 2]} castShadow>
+        <mesh position={[1.35, 0, -0.65]} rotation={[0, -Math.PI / 6, Math.PI / 2]} castShadow material={caseMaterial}>
           <cylinderGeometry args={[0.1, 0.1, 0.18, 32]} />
-          <meshPhysicalMaterial metalness={1} roughness={0.3} roughnessMap={metalTex} clearcoat={0.5} color={watchState.colors.case} />
         </mesh>
 
-        {/* ── Lugs ───────────────────── */}
-        <RoundedBox position={[0, 0, 1.58]} args={[1.15, 0.28, 0.38]} radius={0.05} smoothness={4} castShadow>
-          <meshPhysicalMaterial metalness={1} roughness={0.3} roughnessMap={metalTex} clearcoat={0.5} color={watchState.colors.case} />
-        </RoundedBox>
-        <RoundedBox position={[0, 0, -1.58]} args={[1.15, 0.28, 0.38]} radius={0.05} smoothness={4} castShadow>
-          <meshPhysicalMaterial metalness={1} roughness={0.3} roughnessMap={metalTex} clearcoat={0.5} color={watchState.colors.case} />
-        </RoundedBox>
+        <RoundedBox position={[0, 0, 1.58]} args={[1.15, 0.28, 0.38]} radius={0.05} smoothness={4} castShadow material={caseMaterial} />
+        <RoundedBox position={[0, 0, -1.58]} args={[1.15, 0.28, 0.38]} radius={0.05} smoothness={4} castShadow material={caseMaterial} />
 
-        {/* ── Top Strap ──────────────── */}
         <group position={[0, 0, -1.78]}>
-          <RoundedBox args={[1.05, 0.09, 2.4]} radius={0.04} smoothness={4} castShadow receiveShadow>
-            <meshPhysicalMaterial ref={strapMatRef} metalness={0.08} roughness={0.92} roughnessMap={strapTex} bumpMap={strapTex} bumpScale={0.004} clearcoat={0.08} />
-          </RoundedBox>
-          <RoundedBox position={[0, -0.18, -1.15]} rotation={[-Math.PI / 8, 0, 0]} args={[1.05, 0.09, 1.9]} radius={0.04} smoothness={4} castShadow receiveShadow>
-            <meshPhysicalMaterial metalness={0.08} roughness={0.92} roughnessMap={strapTex} bumpMap={strapTex} bumpScale={0.004} clearcoat={0.08} color={watchState.colors.strap} />
-          </RoundedBox>
+          <RoundedBox args={[1.05, 0.09, 2.4]} radius={0.04} smoothness={4} castShadow receiveShadow material={strapMaterial} />
+          <RoundedBox position={[0, -0.18, -1.15]} rotation={[-Math.PI / 8, 0, 0]} args={[1.05, 0.09, 1.9]} radius={0.04} smoothness={4} castShadow receiveShadow material={strapMaterial} />
         </group>
 
-        {/* ── Bottom Strap ───────────── */}
         <group position={[0, 0, 1.78]}>
-          <RoundedBox args={[1.05, 0.09, 2.4]} radius={0.04} smoothness={4} castShadow receiveShadow>
-            <meshPhysicalMaterial metalness={0.08} roughness={0.92} roughnessMap={strapTex} bumpMap={strapTex} bumpScale={0.004} clearcoat={0.08} color={watchState.colors.strap} />
-          </RoundedBox>
-          <RoundedBox position={[0, -0.18, 1.15]} rotation={[Math.PI / 8, 0, 0]} args={[1.05, 0.09, 1.9]} radius={0.04} smoothness={4} castShadow receiveShadow>
-            <meshPhysicalMaterial metalness={0.08} roughness={0.92} roughnessMap={strapTex} bumpMap={strapTex} bumpScale={0.004} clearcoat={0.08} color={watchState.colors.strap} />
-          </RoundedBox>
+          <RoundedBox args={[1.05, 0.09, 2.4]} radius={0.04} smoothness={4} castShadow receiveShadow material={strapMaterial} />
+          <RoundedBox position={[0, -0.18, 1.15]} rotation={[Math.PI / 8, 0, 0]} args={[1.05, 0.09, 1.9]} radius={0.04} smoothness={4} castShadow receiveShadow material={strapMaterial} />
         </group>
-
       </group>
     </group>
   );
