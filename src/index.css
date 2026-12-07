@@ -150,8 +150,12 @@ html { scrollbar-width: none; }
   gap: 32px;
 }
 
-.nav-links a {
+.nav-links a,
+.nav-links button {
   color: #fff;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
   text-decoration: none;
   font-size: 0.82rem;
   font-weight: 500;
@@ -162,7 +166,8 @@ html { scrollbar-width: none; }
   transition: opacity 0.3s;
 }
 
-.nav-links a.active::after {
+.nav-links a.active::after,
+.nav-links button.active::after {
   content: '';
   position: absolute;
   bottom: 0;
@@ -172,7 +177,8 @@ html { scrollbar-width: none; }
   background: #fff;
 }
 
-.nav-links a:hover { opacity: 0.6; }
+.nav-links a:hover,
+.nav-links button:hover { opacity: 0.6; }
 
 .header-actions {
   display: flex;
@@ -603,4 +609,29 @@ html { scrollbar-width: none; }
 .premium-panel > * {
   position: relative;
   z-index: 1;
+}
+
+/* ========================================
+   ACCESSIBILITY: FOCUS & REDUCED MOTION
+   ======================================== */
+:focus-visible {
+  outline: 2px solid #d4a574;
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .cursor-blob {
+    display: none;
+  }
 }

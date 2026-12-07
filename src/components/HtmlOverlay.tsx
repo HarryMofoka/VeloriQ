@@ -2,7 +2,7 @@ import React, { useRef, useEffect } from 'react';
 import { products } from '../lib/data';
 import { watchState } from '../lib/store';
 import { usePricing } from '../lib/usePricing';
-import { uiActions, useUIState } from '../lib/uiStore';
+import { scrollToProductIndex, uiActions, useUIState } from '../lib/uiStore';
 import { ShoppingCart, User, Search, Menu } from 'lucide-react';
 
 export function HtmlOverlay({ activeSection }: { activeSection: number }) {
@@ -94,56 +94,98 @@ export function HtmlOverlay({ activeSection }: { activeSection: number }) {
       {/* ── Header ───────────────────────────────── */}
       <header className="site-header" id="site-header">
         <div className="brand-group">
-          <Menu onClick={uiActions.toggleMenu} className="hamburger cursor-pointer hover:scale-110 transition-transform" size={20} />
+          <button
+            type="button"
+            onClick={uiActions.toggleMenu}
+            aria-label="Open navigation menu"
+            className="hamburger bg-transparent border-0 p-1 cursor-pointer hover:scale-110 transition-transform"
+          >
+            <Menu size={20} aria-hidden="true" />
+          </button>
           <h1>VeloriQ</h1>
         </div>
-        <nav className="nav-links">
-          <a href="#" onClick={(e) => { e.preventDefault(); uiActions.toggleMenu(); }} className="active">Men</a>
-          <a href="#" onClick={(e) => { e.preventDefault(); uiActions.toggleMenu(); }}>Women</a>
+        <nav className="nav-links" aria-label="Collection categories">
+          <button
+            type="button"
+            onClick={() => scrollToProductIndex(0)}
+            className={activeSection <= 2 ? 'active' : ''}
+          >
+            Men
+          </button>
+          <button
+            type="button"
+            onClick={() => scrollToProductIndex(3)}
+            className={activeSection >= 3 ? 'active' : ''}
+          >
+            Women
+          </button>
         </nav>
         <div className="header-actions">
-          <Search onClick={uiActions.toggleSearch} className="cursor-pointer hover:scale-110 transition-transform" size={18} />
-          <User onClick={uiActions.toggleUser} className="cursor-pointer hover:scale-110 transition-transform" size={18} />
-          <div className="relative">
-            <ShoppingCart onClick={uiActions.toggleCart} className="cursor-pointer hover:scale-110 transition-transform" size={18} />
+          <button
+            type="button"
+            onClick={uiActions.toggleSearch}
+            aria-label="Search watches"
+            className="bg-transparent border-0 p-1 cursor-pointer hover:scale-110 transition-transform"
+          >
+            <Search size={18} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={uiActions.toggleUser}
+            aria-label="Account and orders"
+            className="bg-transparent border-0 p-1 cursor-pointer hover:scale-110 transition-transform"
+          >
+            <User size={18} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={uiActions.toggleCart}
+            aria-label={`Open shopping bag (${cartItems.reduce((acc, i) => acc + i.quantity, 0)} items)`}
+            className="relative bg-transparent border-0 p-1 cursor-pointer hover:scale-110 transition-transform"
+          >
+            <ShoppingCart size={18} aria-hidden="true" />
             {cartItems.length > 0 && (
-              <div 
-                onClick={uiActions.toggleCart} 
-                className="absolute -top-3 -right-3 bg-white text-black text-[10px] w-4 h-4 rounded-full flex items-center justify-center font-bold cursor-pointer hover:scale-110 transition-transform"
+              <span
+                aria-hidden="true"
+                className="absolute -top-2 -right-2 bg-white text-black text-[10px] w-4 h-4 rounded-full flex items-center justify-center font-bold"
               >
                 {cartItems.reduce((acc, i) => acc + i.quantity, 0)}
-              </div>
+              </span>
             )}
-          </div>
+          </button>
         </div>
       </header>
 
       {/* ── Step indicators (left) ───────────────── */}
-      <div className="step-nav" id="step-nav">
+      <nav className="step-nav" id="step-nav" aria-label="Watch collection sections">
         {products.map((p, i) => (
-          <div
+          <button
+            type="button"
             key={p.id}
-            className={`step-entry ${i === activeSection ? 'active' : 'inactive'}`}
+            onClick={() => scrollToProductIndex(i)}
+            aria-label={`Jump to ${p.name} ${p.subtitle}`}
+            aria-current={i === activeSection ? 'step' : undefined}
+            className={`step-entry bg-transparent border-0 text-left ${i === activeSection ? 'active' : 'inactive'}`}
           >
             <span className="step-num">0{i + 1}</span>
-            {i === activeSection && <div className="step-strike" />}
-          </div>
+            {i === activeSection && <div className="step-strike" aria-hidden="true" />}
+          </button>
         ))}
-      </div>
+      </nav>
 
       {/* ── Content slides ───────────────────────── */}
-      {products.map((p, i) => {
-        const isActive = i === activeSection;
+      {products.map((p) => {
         // Content goes on opposite side from the watch
         const contentSide = p.watchSide === 'left' ? 'content-right' : 'content-left';
         return (
-          <div
+          <section
             key={p.id}
+            aria-label={`${p.name} ${p.subtitle}`}
             className={`content-slide ${contentSide}`}
           >
             <div className="sw-label">
               <div className="vline" />
-              <span>Smart Watch</span>
+              <span>Smart Watch &middot; {p.sku}</span>
             </div>
 
             <h2 className="watch-title" id={`watch-title-${p.id}`}>
@@ -153,26 +195,51 @@ export function HtmlOverlay({ activeSection }: { activeSection: number }) {
             </h2>
 
             <p className="watch-desc">{p.description}</p>
+            <p className="text-[11px] uppercase tracking-[0.16em] text-white/50 mb-5">
+              {p.specs}
+            </p>
 
-            <button 
-              className="cta-btn" 
+            <button
+              type="button"
+              className="cta-btn"
               id={`cta-btn-${p.id}`}
               onClick={() => uiActions.addToCart(p.id)}
             >
               Add to cart — {formatPrice(p.basePrice)}
             </button>
-          </div>
+          </section>
         );
       })}
 
       {/* ── WATCH watermark (right edge) ─────────── */}
-      <div className="watch-watermark">WATCH</div>
+      <div className="watch-watermark" aria-hidden="true">WATCH</div>
 
       {/* ── Social links (bottom left) ───────────── */}
       <footer className="social-links" id="social-links">
-        <a href="#">f</a>
-        <a href="#">x</a>
-        <a href="#">ig</a>
+        <a
+          href="https://www.facebook.com"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="VeloriQ on Facebook"
+        >
+          f
+        </a>
+        <a
+          href="https://x.com"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="VeloriQ on X"
+        >
+          x
+        </a>
+        <a
+          href="https://www.instagram.com"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="VeloriQ on Instagram"
+        >
+          ig
+        </a>
       </footer>
 
       {/* ── Scroll indicator (bottom right) ──────── */}
